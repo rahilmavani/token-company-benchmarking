@@ -516,6 +516,20 @@
   <div class="header">
     <h1>Token Company</h1>
     <span class="badge">Compression Dashboard</span>
+    <div class="header-right">
+      <button class="history-btn" id="historyBtn">
+        History <span class="count" id="historyCount">0</span>
+      </button>
+      <div class="history-dropdown" id="historyDropdown">
+        <div class="history-dropdown-header">
+          <span>Run History</span>
+          <button class="history-clear-btn" id="historyClearBtn">Clear All</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="history-empty">No runs yet</div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="container">
@@ -810,6 +824,18 @@
         $("statLatency").textContent = latency + "ms";
         $("statsSecondary").classList.remove("hidden");
 
+        // Save to history
+        addHistoryEntry({
+          timestamp: Date.now(),
+          model: $("model").value,
+          preview: input.substring(0, 80).replace(/\n/g, " "),
+          input,
+          inputTokens: data.original_input_tokens,
+          outputTokens: data.output_tokens,
+          compression: percent,
+          latency,
+        });
+
         // Show diff
         diffView.innerHTML = buildDiffHtml(input, data.output);
 
@@ -830,6 +856,122 @@
       outputText.textContent = msg;
       status.textContent = "";
     }
+
+    // ── History ──
+    const HISTORY_KEY = "ttc_benchmark_history";
+    const historyBtn = $("historyBtn");
+    const historyDropdown = $("historyDropdown");
+    const historyList = $("historyList");
+    const historyCount = $("historyCount");
+    const historyClearBtn = $("historyClearBtn");
+
+    function getHistory() {
+      try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+      catch { return []; }
+    }
+
+    function saveHistory(runs) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(runs));
+    }
+
+    function addHistoryEntry(entry) {
+      const runs = getHistory();
+      runs.unshift(entry);
+      if (runs.length > 50) runs.length = 50;
+      saveHistory(runs);
+      renderHistory();
+    }
+
+    function deleteHistoryEntry(idx) {
+      const runs = getHistory();
+      runs.splice(idx, 1);
+      saveHistory(runs);
+      renderHistory();
+    }
+
+    function timeAgo(ts) {
+      const diff = Date.now() - ts;
+      const secs = Math.floor(diff / 1000);
+      if (secs < 60) return "just now";
+      const mins = Math.floor(secs / 60);
+      if (mins < 60) return mins + "m ago";
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + "h ago";
+      const days = Math.floor(hrs / 24);
+      return days + "d ago";
+    }
+
+    function renderHistory() {
+      const runs = getHistory();
+      historyCount.textContent = runs.length;
+
+      if (runs.length === 0) {
+        historyList.innerHTML = '<div class="history-empty">No runs yet</div>';
+        return;
+      }
+
+      historyList.innerHTML = runs.map((r, i) => `
+        <div class="history-item" data-idx="${i}">
+          <div class="history-item-body">
+            <div class="history-item-top">
+              <span class="history-item-model">${escHtml(r.model)}</span>
+              <span class="history-item-time">${timeAgo(r.timestamp)}</span>
+            </div>
+            <div class="history-item-preview">${escHtml(r.preview)}</div>
+            <div class="history-item-stats">
+              <span class="hi-stat"><span class="hi-stat-label">In:</span> <span class="hi-stat-value">${r.inputTokens}</span></span>
+              <span class="hi-stat"><span class="hi-stat-label">Out:</span> <span class="hi-stat-value blue">${r.outputTokens}</span></span>
+              <span class="hi-stat"><span class="hi-stat-label">Saved:</span> <span class="hi-stat-value green">${r.compression}%</span></span>
+              <span class="hi-stat"><span class="hi-stat-label">Latency:</span> <span class="hi-stat-value yellow">${r.latency}ms</span></span>
+            </div>
+          </div>
+          <button class="history-item-delete" data-del="${i}" title="Delete">&times;</button>
+        </div>
+      `).join("");
+    }
+
+    // Toggle dropdown
+    historyBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      historyDropdown.classList.toggle("open");
+    });
+
+    // Close on outside click
+    document.addEventListener("click", (e) => {
+      if (!historyDropdown.contains(e.target) && e.target !== historyBtn) {
+        historyDropdown.classList.remove("open");
+      }
+    });
+
+    // Delete single entry
+    historyList.addEventListener("click", (e) => {
+      const delBtn = e.target.closest("[data-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        deleteHistoryEntry(parseInt(delBtn.dataset.del));
+        return;
+      }
+      // Click on item to load it
+      const item = e.target.closest(".history-item");
+      if (item) {
+        const idx = parseInt(item.dataset.idx);
+        const runs = getHistory();
+        const run = runs[idx];
+        if (run && run.input) {
+          inputText.value = run.input;
+          historyDropdown.classList.remove("open");
+        }
+      }
+    });
+
+    // Clear all
+    historyClearBtn.addEventListener("click", () => {
+      saveHistory([]);
+      renderHistory();
+    });
+
+    // Init history on load
+    renderHistory();
 
     // Clear
     clearBtn.addEventListener("click", () => {
