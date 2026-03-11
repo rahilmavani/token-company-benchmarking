@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Token Company - Compression Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1117;
+      color: #e1e4e8;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .header {
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #f0f6fc;
+    }
+
+    .header .badge {
+      background: #238636;
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 500;
+    }
+
+    .header-right {
+      margin-left: auto;
+      position: relative;
+    }
+
+    .history-btn {
+      padding: 7px 14px;
+      background: #21262d;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #c9d1d9;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .history-btn:hover { background: #30363d; }
+
+    .history-btn .count {
+      background: #58a6ff;
+      color: #0d1117;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 10px;
+      min-width: 18px;
+      text-align: center;
+    }
+
+    .history-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 420px;
+      max-height: 480px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 10px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .history-dropdown.open { display: flex; }
+
+    .history-dropdown-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .history-dropdown-header span {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f0f6fc;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .history-clear-btn {
+      font-size: 12px;
+      color: #f85149;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+
+    .history-clear-btn:hover { background: rgba(248, 81, 73, 0.15); }
+
+    .history-list {
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .history-empty {
+      padding: 32px 16px;
+      text-align: center;
+      color: #484f58;
+      font-size: 13px;
+      font-style: italic;
+    }
+
+    .history-item {
+      padding: 10px 16px;
+      border-bottom: 1px solid #21262d;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .history-item:last-child { border-bottom: none; }
+    .history-item:hover { background: #1c2128; }
+
+    .history-item-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .history-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .history-item-time {
+      font-size: 11px;
+      color: #6e7681;
+      white-space: nowrap;
+    }
+
+    .history-item-model {
+      font-size: 10px;
+      color: #8b949e;
+      background: #21262d;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .history-item-preview {
+      font-size: 12px;
+      color: #8b949e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+      font-family: "SF Mono", "Fira Code", monospace;
+    }
+
+    .history-item-stats {
+      display: flex;
+      gap: 12px;
+      font-size: 11px;
+    }
+
+    .history-item-stats .hi-stat {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .hi-stat-label { color: #6e7681; }
+    .hi-stat-value { color: #c9d1d9; font-weight: 600; }
+    .hi-stat-value.green { color: #3fb950; }
+    .hi-stat-value.yellow { color: #d29922; }
+    .hi-stat-value.blue { color: #58a6ff; }
+
+    .history-item-delete {
+      background: none;
+      border: none;
+      color: #484f58;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      border-radius: 4px;
+      line-height: 1;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      align-self: center;
+    }
+
+    .history-item-delete:hover {
+      color: #f85149;
+      background: rgba(248, 81, 73, 0.1);
+    }
+
+    .container {
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 12px 16px;
+      height: calc(100vh - 53px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .config-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 140px 140px;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: #8b949e;
+      margin-bottom: 6px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      padding: 10px 12px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      color: #e1e4e8;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .field input:focus, .field select:focus {
+      border-color: #58a6ff;
+    }
+
+    .input-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid #30363d;
+      font-size: 13px;
+      font-weight: 600;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .panel-body {
+      flex: 1;
+      position: relative;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    textarea {
+      width: 100%;
+      height: 100%;
+      padding: 12px;
+      background: transparent;
+      border: none;
+      color: #e1e4e8;
+      font-size: 14px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      resize: none;
+      outline: none;
+      line-height: 1.6;
+    }
+
+    .dropzone {
+      border: 2px dashed #30363d;
+      border-radius: 8px;
+      padding: 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin: 16px;
+    }
+
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: #58a6ff;
+      background: rgba(88, 166, 255, 0.05);
+    }
+
+    .dropzone-icon {
+      font-size: 36px;
+      margin-bottom: 8px;
+    }
+
+    .dropzone-text {
+      font-size: 14px;
+      color: #8b949e;
+    }
+
+    .dropzone-text span {
+      color: #58a6ff;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .output-text {
+      padding: 12px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #7ee787;
+    }
+
+    .output-text.error { color: #f85149; }
+    .output-text.empty { color: #484f58; font-style: italic; }
+
+    .diff-view {
+      padding: 12px;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 14px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .diff-view .kept { color: #e1e4e8; }
+    .diff-view .removed {
+      color: #f85149;
+      background: rgba(248, 81, 73, 0.15);
+      text-decoration: line-through;
+      border-radius: 3px;
+      padding: 1px 2px;
+    }
+
+    .view-tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid #30363d;
+    }
+
+    .view-tab {
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #8b949e;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .view-tab:hover { color: #e1e4e8; }
+    .view-tab.active {
+      color: #f0f6fc;
+      border-bottom-color: #58a6ff;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 8px 0;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      padding: 10px 24px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: #238636;
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: #2ea043; }
+    .btn-primary:disabled {
+      background: #21262d;
+      color: #484f58;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+    }
+
+    .btn-secondary:hover { background: #30363d; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .stats-secondary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-value.purple { color: #bc8cff; }
+    .stat-value.red { color: #f85149; }
+
+    .stat-sub {
+      font-size: 11px;
+      color: #6e7681;
+      margin-top: 4px;
+    }
+
+    .stat-card {
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #f0f6fc;
+      margin-bottom: 4px;
+    }
+
+    .stat-value.green { color: #3fb950; }
+    .stat-value.blue { color: #58a6ff; }
+    .stat-value.yellow { color: #d29922; }
+
+    .stat-label {
+      font-size: 12px;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #484f58;
+      border-top-color: #58a6ff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hidden { display: none; }
+
+    @media (max-width: 768px) {
+      .config-row { grid-template-columns: 1fr; }
+      .input-section { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stats-secondary { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Token Company</h1>
+    <span class="badge">Compression Dashboard</span>
+  </div>
+
+  <div class="container">
+    <!-- Config -->
+    <div class="config-row">
+      <div class="field">
+        <label>API Endpoint</label>
+        <input type="url" id="endpoint" value="https://eu.api.thetokencompany.com" placeholder="https://eu.api.thetokencompany.com" />
+      </div>
+      <div class="field">
+        <label>API Key</label>
+        <input type="password" id="apiKey" placeholder="ttc_sk_..." />
+      </div>
+      <div class="field">
+        <label>Model</label>
+        <select id="model">
+          <option value="bear-1.2" selected>bear-1.2</option>
+          <option value="bear-1.1">bear-1.1</option>
+          <option value="bear-1">bear-1</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Aggressiveness</label>
+        <input type="number" id="aggressiveness" value="0.5" min="0" max="1" step="0.1" />
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats hidden" id="stats">
+      <div class="stat-card">
+        <div class="stat-value" id="statOriginal">0</div>
+        <div class="stat-label">Input Tokens</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value blue" id="statCompressed">0</div>
+        <div class="stat-label">Output Tokens</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value green" id="statSaved">0</div>
+        <div class="stat-label">Tokens Saved</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value yellow" id="statPercent">0%</div>
+        <div class="stat-label">Compression</div>
+      </div>
+    </div>
+    <div class="stats-secondary hidden" id="statsSecondary">
+      <div class="stat-card">
+        <div class="stat-value purple" id="statCostSaved">$0</div>
+        <div class="stat-label">Compression Cost</div>
+        <div class="stat-sub">@ $0.05 / 1M tokens saved</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statRatio">1:1</div>
+        <div class="stat-label">Compression Ratio</div>
+        <div class="stat-sub" id="statRatioFormula">input / output tokens</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value red" id="statWordsRemoved">0</div>
+        <div class="stat-label">Words Removed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value blue" id="statLatency">0ms</div>
+        <div class="stat-label">API Latency</div>
+      </div>
+    </div>
+
+    <!-- Input / Output -->
+    <div class="input-section">
+      <div class="panel">
+        <div class="panel-header">Input</div>
+        <div class="panel-body">
+          <textarea id="inputText" placeholder="Paste your content here..."></textarea>
+          <div class="dropzone" id="dropzone">
+            <div class="dropzone-icon">&#128196;</div>
+            <div class="dropzone-text">Drag & drop a file here or <span id="browseBtn">browse</span></div>
+          </div>
+          <input type="file" id="fileInput" class="hidden" accept=".txt,.md,.json,.csv,.html,.xml,.js,.ts,.py" />
+        </div>
+      </div>
+      <div class="panel">
+        <div class="view-tabs">
+          <button class="view-tab active" id="tabDiff" onclick="switchTab('diff')">Diff View</button>
+          <button class="view-tab" id="tabOutput" onclick="switchTab('output')">Compressed</button>
+        </div>
+        <div class="panel-body">
+          <div class="diff-view" id="diffView" style="display:block;">
+            <span class="kept" style="color:#484f58; font-style:italic;">Diff will appear here after compression...</span>
+          </div>
+          <div class="output-text empty" id="outputText" style="display:none;">Compressed output will appear here...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+      <button class="btn btn-primary" id="compressBtn">Compress</button>
+      <button class="btn btn-secondary" id="clearBtn">Clear</button>
+      <span id="status"></span>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const dropzone = $("dropzone");
+    const fileInput = $("fileInput");
+    const inputText = $("inputText");
+    const outputText = $("outputText");
+    const diffView = $("diffView");
+    const compressBtn = $("compressBtn");
+    const clearBtn = $("clearBtn");
+    const status = $("status");
+    const statsEl = $("stats");
+
+    function switchTab(tab) {
+      if (tab === "diff") {
+        diffView.style.display = "block";
+        outputText.style.display = "none";
+        $("tabDiff").classList.add("active");
+        $("tabOutput").classList.remove("active");
+      } else {
+        diffView.style.display = "none";
+        outputText.style.display = "block";
+        $("tabOutput").classList.add("active");
+        $("tabDiff").classList.remove("active");
+      }
+    }
+
+    function buildDiffHtml(original, compressed) {
+      const origWords = original.split(/(\s+)/);
+      const compWords = new Set(compressed.split(/\s+/).filter(Boolean));
+
+      // Use a simple LCS-based word diff
+      const origTokens = original.split(/(\s+)/);
+      const compTokens = compressed.split(/(\s+)/);
+
+      const origW = origTokens.filter(t => t.trim());
+      const compW = compTokens.filter(t => t.trim());
+
+      // Build LCS table
+      const m = origW.length, n = compW.length;
+      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          if (origW[i - 1] === compW[j - 1]) {
+            dp[i][j] = dp[i - 1][j - 1] + 1;
+          } else {
+            dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+          }
+        }
+      }
+
+      // Backtrack to find which words are kept
+      const kept = new Set();
+      let i = m, j = n;
+      while (i > 0 && j > 0) {
+        if (origW[i - 1] === compW[j - 1]) {
+          kept.add(i - 1);
+          i--; j--;
+        } else if (dp[i - 1][j] >= dp[i][j - 1]) {
+          i--;
+        } else {
+          j--;
+        }
+      }
+
+      // Build HTML from original tokens, marking removed words
+      let html = "";
+      let wordIdx = 0;
+      for (const token of origTokens) {
+        if (token.trim() === "") {
+          html += token;
+        } else {
+          if (kept.has(wordIdx)) {
+            html += `<span class="kept">${escHtml(token)}</span>`;
+          } else {
+            html += `<span class="removed">${escHtml(token)}</span>`;
+          }
+          wordIdx++;
+        }
+      }
+      return html;
+    }
+
+    function escHtml(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // File drag & drop
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("drag-over");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("drag-over");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("drag-over");
+      const file = e.dataTransfer.files[0];
+      if (file) readFile(file);
+    });
+
+    $("browseBtn").addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("click", (e) => {
+      if (e.target === dropzone || e.target.classList.contains("dropzone-icon")) {
+        fileInput.click();
+      }
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files[0]) readFile(fileInput.files[0]);
+    });
+
+    function readFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        inputText.value = e.target.result;
+        dropzone.querySelector(".dropzone-text").innerHTML = `Loaded: <strong>${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)`;
+      };
+      reader.readAsText(file);
+    }
+
+    // Compress
+    compressBtn.addEventListener("click", async () => {
+      const input = inputText.value.trim();
+      const endpoint = $("endpoint").value.trim();
+      const apiKey = $("apiKey").value.trim();
+
+      if (!endpoint) return showError("Enter an API endpoint.");
+      if (!apiKey) return showError("Enter your API key.");
+      if (!input) return showError("Paste or drop some content first.");
+
+      compressBtn.disabled = true;
+      status.innerHTML = '<span class="spinner"></span> Compressing...';
+      outputText.className = "output-text empty";
+      outputText.textContent = "Processing...";
+
+      const startTime = performance.now();
+
+      try {
+        const res = await fetch("/api/compress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint,
+            apiKey,
+            input,
+            model: $("model").value,
+            aggressiveness: parseFloat($("aggressiveness").value),
+          }),
+        });
+
+        const latency = Math.round(performance.now() - startTime);
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || data.message || `Error ${res.status}`);
+        }
+
+        // Primary stats
+        const saved = data.original_input_tokens - data.output_tokens;
+        const percent = data.original_input_tokens > 0
+          ? ((saved / data.original_input_tokens) * 100).toFixed(1)
+          : 0;
+
+        $("statOriginal").textContent = data.original_input_tokens;
+        $("statCompressed").textContent = data.output_tokens;
+        $("statSaved").textContent = saved;
+        $("statPercent").textContent = percent + "%";
+        statsEl.classList.remove("hidden");
+
+        // Secondary stats
+        const costSaved = (saved * 0.05 / 1_000_000);
+        const costFormatted = costSaved < 0.01
+          ? "$" + costSaved.toFixed(6)
+          : "$" + costSaved.toFixed(4);
+        const ratio = data.output_tokens > 0
+          ? (data.original_input_tokens / data.output_tokens).toFixed(2)
+          : "N/A";
+        const inputWords = input.split(/\s+/).filter(Boolean).length;
+        const outputWords = data.output.split(/\s+/).filter(Boolean).length;
+        const wordsRemoved = inputWords - outputWords;
+
+        $("statCostSaved").textContent = costFormatted;
+        $("statRatio").textContent = ratio + ":1";
+        $("statRatioFormula").textContent = data.original_input_tokens + " / " + data.output_tokens + " tokens";
+        $("statWordsRemoved").textContent = wordsRemoved + " / " + inputWords;
+        $("statLatency").textContent = latency + "ms";
+        $("statsSecondary").classList.remove("hidden");
+
+        // Show diff
+        diffView.innerHTML = buildDiffHtml(input, data.output);
+
+        // Show output
+        outputText.className = "output-text";
+        outputText.textContent = data.output;
+        switchTab("diff");
+        status.textContent = "Done!";
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        compressBtn.disabled = false;
+      }
+    });
+
+    function showError(msg) {
+      outputText.className = "output-text error";
+      outputText.textContent = msg;
+      status.textContent = "";
+    }
+
+    // Clear
+    clearBtn.addEventListener("click", () => {
+      inputText.value = "";
+      outputText.className = "output-text empty";
+      outputText.textContent = "Compressed output will appear here...";
+      diffView.innerHTML = '<span class="kept" style="color:#484f58; font-style:italic;">Diff will appear here after compression...</span>';
+      switchTab("diff");
+      statsEl.classList.add("hidden");
+      $("statsSecondary").classList.add("hidden");
+      status.textContent = "";
+      dropzone.querySelector(".dropzone-text").innerHTML = 'Drag & drop a file here or <span id="browseBtn">browse</span>';
+      $("browseBtn").addEventListener("click", () => fileInput.click());
+    });
+  </script>
+</body>
+</html>
